@@ -1,0 +1,44 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.19-SNAPSHOT'
+}
+
+version = '1.0.0'
+group = 'com.example'
+
+dependencies {
+    minecraft "com.mojang:minecraft:26.4"
+    implementation "net.fabricmc:fabric-loader:0.20.1"
+    implementation "net.fabricmc.fabric-api:fabric-api:0.169.3+26.4"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+// Finds the package of a game class for the import line, and checks that the
+// method the mod hooks into really exists, so a green build is meaningful.
+tasks.named('compileJava') {
+    def target = file('src/main/java/com/example/mystretch/mixin/CameraMixin.java')
+    doFirst {
+        def found = null
+        classpath.files.findAll { it.name.endsWith('.jar') }.each { jar ->
+            new java.util.zip.ZipFile(jar).withCloseable { zip ->
+                zip.entries().each { e ->
+                    if (e.name.startsWith('net/minecraft/') && e.name.endsWith('/CameraRenderState.class'))
+                        found = e.name[0..-7].replace('/', '.')
+                }
+            }
+        }
+        if (found == null) throw new GradleException('CameraRenderState not found')
+        def javap = [System.getProperty('java.home') + '/bin/javap', '-p', '-classpath',
+                     classpath.asPath, 'net.minecraft.client.Camera'].execute().text
+        if (!javap.contains("extractRenderState(${found}, float)"))
+            throw new GradleException("Camera has changed, send this to Claude:\n" + javap)
+        target.text = target.text.replace('// AUTO-IMPORTS', "import ${found};")
+    }
+}

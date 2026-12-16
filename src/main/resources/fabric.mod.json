@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "mystretch",
+  "version": "1.0.0",
+  "name": "My Stretch",
+  "description": "Stretched view at full quality, plus a borderless fullscreen button.",
+  "environment": "client",
+  "entrypoints": { "client": ["com.example.mystretch.MyStretch"] },
+  "mixins": ["mystretch.mixins.json"],
+  "depends": { "fabricloader": ">=0.20.1", "minecraft": "~26.4", "java": ">=25", "fabric-api": "*" }
+}
