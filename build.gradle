@@ -37,8 +37,16 @@ tasks.named('compileJava') {
         if (found == null) throw new GradleException('CameraRenderState not found')
         def javap = [System.getProperty('java.home') + '/bin/javap', '-p', '-classpath',
                      classpath.asPath, 'net.minecraft.client.Camera'].execute().text
-        if (!javap.contains("extractRenderState(${found}, float)"))
-            throw new GradleException("Camera has changed, send this to Claude:\n" + javap)
+        // match whatever inputs this version's method takes
+        def match = (javap =~ /extractRenderState\(([^)]*)\);/)
+        def types = match.find() ? match.group(1).split(',').collect { it.trim() } : []
+        if (!types.contains(found))
+            throw new GradleException("Camera has changed, send this line to Claude: " +
+                    javap.readLines().findAll { it.contains('extractRenderState') })
+        println "Hooking Camera.extractRenderState(${types.join(', ')})"
+        def params = []
+        types.eachWithIndex { t, i -> params << (t == found ? "${t} state" : "${t.replace('$', '.')} p${i}") }
+        target.text = target.text.replace('CameraRenderState state, float partialTick', params.join(', '))
         target.text = target.text.replace('// AUTO-IMPORTS', "import ${found};")
     }
 }
